@@ -1,0 +1,75 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Create remotes
+local function remote(name)
+	local r = ReplicatedStorage:FindFirstChild(name)
+	if not r then
+		r = Instance.new("RemoteEvent")
+		r.Name = name
+		r.Parent = ReplicatedStorage
+	end
+	return r
+end
+
+local FlyEvent = remote("FlyEvent")
+local InvisEvent = remote("InvisEvent")
+local InvincibleEvent = remote("InvincibleEvent")
+
+local invincible = {}
+
+-- INVINCIBILITY
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function(char)
+		local hum = char:WaitForChild("Humanoid")
+
+		hum.HealthChanged:Connect(function()
+			if invincible[player] then
+				hum.Health = hum.MaxHealth
+			end
+		end)
+	end)
+end)
+
+InvincibleEvent.OnServerEvent:Connect(function(player, state)
+	invincible[player] = state
+end)
+
+-- INVISIBILITY
+InvisEvent.OnServerEvent:Connect(function(player, state)
+	local char = player.Character
+	if not char then return end
+
+	for _, v in ipairs(char:GetDescendants()) do
+		if v:IsA("BasePart") then
+			v.Transparency = state and 1 or 0
+		elseif v:IsA("Decal") then
+			v.Transparency = state and 1 or 0
+		end
+	end
+end)
+
+-- FLY
+FlyEvent.OnServerEvent:Connect(function(player, state)
+	local char = player.Character
+	if not char then return end
+
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	if not hum or not hrp then return end
+
+	if state then
+		hum.PlatformStand = true
+
+		local bv = Instance.new("BodyVelocity")
+		bv.Name = "FlyVelocity"
+		bv.MaxForce = Vector3.new(1,1,1) * math.huge
+		bv.Velocity = Vector3.zero
+		bv.Parent = hrp
+	else
+		hum.PlatformStand = false
+
+		local old = hrp:FindFirstChild("FlyVelocity")
+		if old then old:Destroy() end
+	end
+end)
